@@ -142,20 +142,20 @@ const INHERITED =
 
 /**
  * What a rule for `<html>` passes down. Odoo's own elements stand between that and the site's and
- * set fonts of their own, so the site's outermost element is given it again. The size is not
- * repeated: a percentage would count twice, and `1rem` there already is the root's size.
+ * set fonts of their own, so the site's outermost element is given it again. The size is given as
+ * `1rem`: a percentage would count twice. It is only given for a site that sets one, since any
+ * length makes a browser show `code` and `pre` larger than the 13px it has for them by default.
  */
 function passedDown(rule: Rule): string | null {
   const selectors = rule.selectors.filter((part) => ROOT.exec(part.trim())?.[2] === "");
   const passed = rule.nodes.filter((node) => node.type === "decl" && INHERITED.test(node.prop));
-  if (selectors.length === 0 || passed.length === 0) {
+  const sized = rule.nodes.some(
+    (node) => node.type === "decl" && /^font(?:-size)?$/u.test(node.prop),
+  );
+  if (selectors.length === 0 || (passed.length === 0 && !sized)) {
     return null;
   }
-  const shorthand = passed.some((node) => node.type === "decl" && node.prop === "font");
-  const body = [
-    ...passed.map((node) => node.toString()),
-    ...(shorthand ? ["font-size: 1rem"] : []),
-  ];
+  const body = [...passed.map((node) => node.toString()), ...(sized ? ["font-size: 1rem"] : [])];
   return `${selectors.map((part) => `${part} ${OURS_LIGHT}`).join(", ")} { ${body.join("; ")} }`;
 }
 
@@ -366,7 +366,7 @@ function reset(tags: string, properties: string[]): string {
 }
 
 export const RESET: string[] = [
-  `${OURS_LIGHT} { font: initial; font-size: 1rem; line-height: normal; letter-spacing: normal; color: CanvasText; text-align: start }`,
+  `${OURS_LIGHT} { font: initial; line-height: normal; letter-spacing: normal; color: CanvasText; text-align: start }`,
   `.${SHELL} { box-sizing: border-box; min-height: 100vh }`,
   `.${CHROME}, .${WRAP}, .jx_zone { display: contents }`,
   `:where(.${FRAME}, .${BLOCK}, .${BLOCK} *, .${BLOCK} *::before, .${BLOCK} *::after) { box-sizing: content-box }`,

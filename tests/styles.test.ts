@@ -27,7 +27,9 @@ describe("the style book", () => {
     const styles = book();
     styles.addPage([{ base: "/", css: "html { font-family: Lora; font-size: 62.5% }" }]);
     const css = styles.text();
-    expect(css).toContain("html :where(.jx_shell, .jx_chrome) { font-family: Lora }");
+    expect(css).toContain(
+      "html :where(.jx_shell, .jx_chrome) { font-family: Lora; font-size: 1rem }",
+    );
     expect(css).toContain("html { font-family: Lora; font-size: 62.5% }");
   });
 

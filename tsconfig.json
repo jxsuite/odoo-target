@@ -14,7 +14,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "types": ["bun"],
-    "lib": ["ESNext"]
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "tests", "scripts"]
+  "include": ["src", "tests", "e2e"]
 }

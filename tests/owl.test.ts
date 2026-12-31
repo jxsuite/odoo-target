@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { ExportResult } from "../src/export.ts";
-import { buildSite, exportSite, moduleOf, removeSite, textIn } from "./site.ts";
+import { buildSite, change, exportSite, moduleOf, removeSite, textIn } from "./site.ts";
 
 const require = createRequire(import.meta.url);
 let root = "";
@@ -14,7 +14,10 @@ let result: ExportResult;
 const folders: string[] = [];
 
 beforeAll(() => {
-  root = buildSite();
+  root = buildSite((site) => {
+    const file = "components/fx-panel.json";
+    change(site, file, '"textContent": "${state.note}"', '"innerHTML": "${state.note}"');
+  });
   result = exportSite(root);
   GlobalRegistrator.register({ url: "https://example.com/about" });
   /* OWL patches this class, which happy-dom has and does not name. */

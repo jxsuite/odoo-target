@@ -4,7 +4,7 @@
 
 The module holds the whole site: its pages with their content, header and footer, images, styles and live components. Once it is installed, the pages are ordinary Odoo website pages, which people edit in the website builder. Later releases of the module bring new styles, components and pages to every Odoo it is installed in, and leave alone what was edited there.
 
-It supports Odoo 20 (OWL 3, the reference), 19 and 18 (OWL 2). Sites were tried in Odoo 20 and 18. Odoo 19's output is covered by unit tests only.
+It supports Odoo 20 (OWL 3), 19 and 18 (OWL 2). Every change is tested in all three.
 
 ## Use it
 
@@ -106,6 +106,7 @@ All go in the `odoo` section. Only `module` is required.
 - Odoo writes its own `og:` and `twitter:` tags, from the page's title and description, in place of the site's.
 - The current page is not marked with `aria-current` in the header, which all pages share.
 - `<picture>` becomes `<img>`, which the builder can edit. The extra formats and sizes are dropped, and the image can stand a few pixels differently.
+- The browser's own 8px margin around `body` is not reproduced. A site that wants one has to set it.
 - A font size on `html` also changes the size of Odoo's own elements.
 - Odoo accepts uploads up to 128 MB (`web.max_file_upload_size`) and files up to 100 MB. For more, use the addons path.
 - The site must have been built by a current Jx compiler.
@@ -132,4 +133,23 @@ bun run test        # builds tests/fixture with the real compiler, mounts compon
 bun run lint && bun run typecheck && bun run format:check
 ```
 
-The tests do not start Odoo. For changes to templates, styles or the import step, also install an export in Odoo 20 and 18; [odoo-nix](https://github.com/Avunu/odoo-nix) can set up both.
+To see an export in a real Odoo, with Docker running and Chrome installed:
+
+```sh
+bun run e2e 20.0    # or 19.0, 18.0; under a minute each once the images are there
+```
+
+It installs two releases of the fixture site, edits pages between them as the website builder would, and compares every page's elements and computed styles with the Jx build. `CHROME` names the browser's program where it is not in the usual place.
+
+`main` takes changes through pull requests whose `ci` check passed. That covers the above, and the packed package installed into a site of its own. A pull request's title is a [conventional commit](https://www.conventionalcommits.org), since it becomes the commit. Dependabot's pull requests merge themselves once `ci` passes.
+
+## Releasing
+
+Merge the pull request named "chore(main): release …", which is kept up to date with the next version and its changelog. That tags the version and publishes it to npm. `feat:` and `fix:` changes make a release; the others wait for the next one.
+
+npm takes the package from the release workflow without a token, once it has been told to. The package has to exist for that, so its owner does this once, with a first version:
+
+```sh
+npm publish --access public
+npm trust github @jxsuite/odoo --file release-please.yml --repo jxsuite/odoo-target --allow-publish
+```

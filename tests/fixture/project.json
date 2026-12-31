@@ -8,6 +8,7 @@
     "--color-text": "#112233",
     "--color-secondary": "#aa4411",
     "--color-surface": "#eeeeee",
+    "margin": "0",
     "fontFamily": "Georgia, serif",
     "h2": { "fontSize": "30px" }
   },

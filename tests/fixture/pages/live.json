@@ -10,6 +10,7 @@
       "$props": { "note": "<b>Bold</b>" },
       "children": [{ "tagName": "em", "textContent": "Slotted & kept" }]
     },
-    { "tagName": "fx-heading" }
+    { "tagName": "fx-heading" },
+    { "tagName": "p", "textContent": "Plain text" }
   ]
 }

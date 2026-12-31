@@ -13,7 +13,7 @@
       "textContent": "${state.open ? 'Close' : 'Open'}"
     },
     { "tagName": "div", "hidden": "${!state.open}", "children": [{ "tagName": "slot" }] },
-    { "tagName": "p", "innerHTML": "${state.note}" },
+    { "tagName": "p", "textContent": "${state.note}" },
     { "tagName": "fx-counter", "$props": { "label": "Inner" } }
   ]
 }
