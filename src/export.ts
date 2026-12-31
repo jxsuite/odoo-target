@@ -777,7 +777,8 @@ function iconOf(root: string): Uint8Array {
       return readFileSync(at);
     }
   }
-  return Uint8Array.fromBase64(
+  return Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==",
+    "base64",
   );
 }

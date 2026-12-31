@@ -18,6 +18,9 @@
     "schemas/"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/odoo.ts",
     "./export": "./src/export.ts",

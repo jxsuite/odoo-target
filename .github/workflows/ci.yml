@@ -48,6 +48,11 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test:coverage
+      # The oldest Node the package says it runs on.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
       - name: The packed package works where it is installed
         run: scripts/check-package.sh
 
