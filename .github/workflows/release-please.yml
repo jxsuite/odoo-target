@@ -43,13 +43,33 @@ jobs:
     steps:
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
-      - name: Run ci on the release pull request
-        if: steps.release.outputs.prs_created == 'true'
+      # GitHub holds back the workflows of a pull request that a workflow opened, until somebody
+      # approves them, and a run started by hand does not count for the required check. This looks
+      # each time, not only when the pull request changed, so one that was missed is caught later.
+      - name: Let ci run on the release pull request
         env:
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref "$BRANCH"
+        run: |
+          set -euo pipefail
+          sha="$(gh pr list --state open --label 'autorelease: pending' --json headRefOid --jq '.[0].headRefOid // empty')"
+          if [ -z "$sha" ]; then
+            echo "no release pull request is open"
+            exit 0
+          fi
+          for _ in $(seq 18); do
+            runs="$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha")"
+            held="$(jq -r '.workflow_runs[] | select(.conclusion == "action_required") | .id' <<<"$runs")"
+            for run in $held; do
+              echo "approving run $run"
+              gh api -X POST "repos/$GH_REPO/actions/runs/$run/approve" --silent
+            done
+            if [ -z "$held" ] && [ "$(jq '.workflow_runs | length' <<<"$runs")" -gt 0 ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::ci did not start on the release pull request. Approve its workflows by hand."
 
   publish:
     needs: release-please
