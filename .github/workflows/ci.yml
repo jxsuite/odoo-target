@@ -1,8 +1,8 @@
 # `ci` is the one check the ruleset on `main` requires. It passes only when every job here did, and
 # Dependabot's auto-merge and the release pull request both wait on it.
 #
-# The release pull request is opened with GITHUB_TOKEN, whose events start no workflow, so
-# release-please.yml starts this one on its branch by hand (`workflow_dispatch`).
+# GitHub holds this back on the release pull request, which a workflow opens. release-please.yml
+# approves it there.
 name: ci
 
 on:
@@ -10,7 +10,6 @@ on:
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,9 +30,9 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9/_-]+\))?!?: [^A-Z ].*$'
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9/_-]+\))?!?: [^ ].*$'
           if ! [[ "$TITLE" =~ $pattern ]] || [[ "$TITLE" =~ \<[A-Za-z/!] ]]; then
-            echo "::error::Write the title as \"type: what changes\", lowercase and without <tags>, such as \"fix: keep the header's font\". Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test."
+            echo "::error::Write the title as \"type: what changes\", without <tags>, such as \"fix: keep the header's font\". Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test."
             exit 1
           fi
       - uses: actions/checkout@v7
