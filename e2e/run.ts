@@ -117,7 +117,13 @@ function release(number: number): void {
   for (const mode of MODES) {
     const command = mode === "theme" ? "release" : "export";
     run("node", [
-      ...[join(REPO, "bin/jx-odoo.js"), command, site, "--series", series, "--mode", mode],
+      join(REPO, "bin/jx-odoo.js"),
+      command,
+      site,
+      "--series",
+      series,
+      "--mode",
+      mode,
       ...(mode === "theme" ? [] : ["--no-build"]),
     ]);
     copyFileSync(
