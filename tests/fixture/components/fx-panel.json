@@ -1,0 +1,19 @@
+{
+  "tagName": "fx-panel",
+  "$elements": [{ "$ref": "./fx-counter.json" }],
+  "state": {
+    "open": false,
+    "note": "",
+    "toggle": { "$prototype": "Function", "body": "state.open = !state.open;" }
+  },
+  "children": [
+    {
+      "tagName": "button",
+      "onclick": { "$ref": "#/state/toggle" },
+      "textContent": "${state.open ? 'Close' : 'Open'}"
+    },
+    { "tagName": "div", "hidden": "${!state.open}", "children": [{ "tagName": "slot" }] },
+    { "tagName": "p", "textContent": "${state.note}" },
+    { "tagName": "fx-counter", "$props": { "label": "Inner" } }
+  ]
+}

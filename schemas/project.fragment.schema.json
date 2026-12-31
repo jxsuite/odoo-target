@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jxsuite.com/schema/ext/odoo/project/v1",
+  "title": "@jxsuite/odoo project section",
+  "type": "object",
+  "properties": {
+    "odoo": {
+      "type": "object",
+      "description": "The Odoo module this site is exported as (@jxsuite/odoo)",
+      "required": ["module"],
+      "additionalProperties": false,
+      "properties": {
+        "module": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "The module's technical name. In theme mode Odoo requires it to start with theme_, which is added when it is missing. Changing it later makes a different module."
+        },
+        "mode": {
+          "enum": ["theme", "module"],
+          "default": "theme",
+          "description": "theme: chosen for one website at a time, each with its own copy. module: installed for every website of the database."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name Odoo shows; the project's name when left out"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$",
+          "default": "1.0",
+          "description": "The first two numbers of the module's version. The Odoo series goes before them and the release number after."
+        },
+        "summary": { "type": "string", "default": "" },
+        "author": { "type": "string", "default": "" },
+        "website": { "type": "string", "default": "" },
+        "license": {
+          "type": "string",
+          "default": "LGPL-3",
+          "description": "One of the licenses Odoo knows"
+        },
+        "depends": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Odoo modules this one needs, besides website"
+        },
+        "series": {
+          "type": "array",
+          "items": { "enum": ["20.0", "19.0", "18.0"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": ["20.0"],
+          "description": "The Odoo versions to write a module for"
+        },
+        "islands": {
+          "enum": ["owl", "element"],
+          "default": "owl",
+          "description": "owl: live components become OWL components. element: they stay the custom elements Jx built."
+        },
+        "chrome": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the site's header and footer on Odoo's own pages (shop, portal, sign-in) in place of Odoo's"
+        },
+        "snippets": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer the site's components as blocks in the website builder"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The site's colors as Odoo's palette",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "colors": {
+              "type": "object",
+              "propertyNames": { "pattern": "^o-color-[1-5]$" },
+              "additionalProperties": { "type": "string" },
+              "default": {},
+              "description": "A design token or a hex color for each palette slot, where the guess is wrong"
+            }
+          }
+        },
+        "menu": {
+          "type": "boolean",
+          "default": false,
+          "description": "Add the header's links to the website's Odoo menu too"
+        },
+        "pages": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Which routes to export; * stands for one segment and ** for any number",
+          "properties": {
+            "include": { "type": "array", "items": { "type": "string" }, "default": [] },
+            "exclude": { "type": "array", "items": { "type": "string" }, "default": [] }
+          }
+        },
+        "outDir": {
+          "type": "string",
+          "default": "./odoo",
+          "description": "Where jx-odoo writes, from the project's folder"
+        },
+        "emit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Write the zip into the build's output too, where it is published with the site"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$prototype": "Class",
+  "title": "Odoo",
+  "description": "Exports the site as an installable Odoo website theme or module that can be updated in place",
+  "$implementation": "./odoo.js",
+  "project": {
+    "key": "odoo",
+    "title": "Odoo",
+    "description": "The Odoo module this site is exported as"
+  },
+  "$studio": {
+    "settings": {
+      "icon": "package",
+      "label": "Odoo",
+      "order": 90,
+      "intro": "The site as an Odoo website theme or module. Building the site writes the zip to import; jx-odoo release numbers an update."
+    }
+  },
+  "$defs": {
+    "returnTypes": {
+      "OdooConfig": {
+        "type": "object",
+        "description": "The odoo section with defaults applied"
+      },
+      "EmitFiles": {
+        "type": "array",
+        "description": "Files to write under outDir",
+        "items": {
+          "type": "object",
+          "properties": { "path": { "type": "string" }, "content": {} },
+          "required": ["path", "content"]
+        }
+      }
+    },
+    "methods": {
+      "projectData": {
+        "role": "projectData",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "projectData",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "sectionValue",
+            "type": { "type": "object" },
+            "description": "The project's `odoo` section"
+          }
+        ],
+        "returnType": { "$ref": "#/$defs/returnTypes/OdooConfig" },
+        "description": "Check the odoo section and apply its defaults"
+      },
+      "emit": {
+        "role": "emit",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "emit",
+        "timing": ["compiler"],
+        "parameters": [
+          {
+            "identifier": "sectionValue",
+            "type": { "type": "object" },
+            "description": "The project's `odoo` section"
+          },
+          {
+            "identifier": "ctx",
+            "type": {
+              "type": "object",
+              "properties": { "projectConfig": { "type": "object" }, "root": { "type": "string" } }
+            },
+            "description": "Host context: { projectConfig, root } (extensions.md §8.4)"
+          }
+        ],
+        "returnType": { "$ref": "#/$defs/returnTypes/EmitFiles" },
+        "description": "The importable zip of each Odoo series, from the pages just built"
+      }
+    }
+  }
+}

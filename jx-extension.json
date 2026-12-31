@@ -1,0 +1,7 @@
+{
+  "name": "@jxsuite/odoo",
+  "title": "Odoo",
+  "description": "Exports the site as an installable Odoo website theme or module that can be updated in place",
+  "classes": { "Odoo": "./src/Odoo.class.json" },
+  "schemas": { "project": "./schemas/project.fragment.schema.json" }
+}

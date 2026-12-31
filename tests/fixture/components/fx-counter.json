@@ -1,0 +1,27 @@
+{
+  "tagName": "fx-counter",
+  "state": {
+    "count": 0,
+    "label": "",
+    "items": ["a", "b"],
+    "add": { "$prototype": "Function", "body": "state.count += 1;" }
+  },
+  "children": [
+    {
+      "tagName": "button",
+      "style": { "padding": "4px" },
+      "onclick": { "$ref": "#/state/add" },
+      "attributes": { "aria-pressed": "${state.count > 0}" },
+      "textContent": "${state.label}: ${state.count}"
+    },
+    {
+      "tagName": "ul",
+      "style": { "display": "${state.count > 1 ? 'block' : 'none'}" },
+      "children": {
+        "$prototype": "Array",
+        "items": { "$ref": "#/state/items" },
+        "map": { "tagName": "li", "textContent": "${$map.item} & ${$map.index}" }
+      }
+    }
+  ]
+}

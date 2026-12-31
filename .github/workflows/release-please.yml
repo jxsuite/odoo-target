@@ -1,0 +1,89 @@
+# Keeps one release pull request open with the next version and its changelog. Merging it tags the
+# version, writes the GitHub release and publishes `@jxsuite/odoo` to npm.
+#
+# Publishing uses npm's trusted publishing: npm accepts this workflow's identity, by this file's
+# name, and there is no token to keep. A publish that failed can be repeated for a tag that exists:
+#
+#   gh workflow run release-please.yml -f publish_tag=v0.1.0
+#
+# The schedule is there because Dependabot's merges are made with GITHUB_TOKEN and raise no `push`.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: Publish this existing tag to npm, and do nothing else.
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: ${{ !inputs.publish_tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - name: Run ci on the release pull request
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
+
+  publish:
+    needs: release-please
+    if: ${{ !cancelled() && (inputs.publish_tag || needs.release-please.outputs.released == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.publish_tag || needs.release-please.outputs.tag }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm install --global npm@11
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - name: Publish, unless this version is already there
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "::notice::$name@$version is already on npm"
+            exit 0
+          fi
+          if ! npm publish --access public; then
+            echo "::error::npm refused $name@$version. A 404 means npm does not trust this workflow for the package yet: see Releasing in the README."
+            exit 1
+          fi

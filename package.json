@@ -1,0 +1,70 @@
+{
+  "name": "@jxsuite/odoo",
+  "version": "0.0.0",
+  "description": "Export a Jx site as an installable Odoo website theme or module that can be updated in place",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/odoo-target.git"
+  },
+  "bin": {
+    "jx-odoo": "./bin/jx-odoo.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "dist",
+    "jx-extension.json",
+    "schemas/"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/odoo.ts",
+    "./export": "./src/export.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./schemas/project.fragment.schema.json": "./schemas/project.fragment.schema.json",
+    "./Odoo.class.json": "./src/Odoo.class.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "bun build src/odoo.ts src/cli.ts --outdir=dist --format=esm --target=node",
+    "prepare": "bun run build",
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "format": "oxfmt src tests e2e bin",
+    "format:check": "oxfmt --check src tests e2e bin",
+    "e2e": "bun e2e/run.ts"
+  },
+  "dependencies": {
+    "@jxsuite/erase": "^0.4.3",
+    "@jxsuite/runtime": "^10.2.1",
+    "@jxsuite/schema": "^9.3.0",
+    "@jxsuite/site": "^5.1.0",
+    "fflate": "^0.8.2",
+    "parse5": "^8.0.0",
+    "postcss": "^8.5.28"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@jxsuite/compiler": "^12.2.0",
+    "@odoo/owl": "2",
+    "@types/bun": "^1.4.2",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "json-schema-to-ts": "^3.1.1",
+    "owl3": "npm:@odoo/owl@3.0.0-beta.3",
+    "oxfmt": "^0.71.0",
+    "oxlint": "^1.86.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.0.2"
+  },
+  "jx": "./jx-extension.json"
+}

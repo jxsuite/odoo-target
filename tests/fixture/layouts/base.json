@@ -1,0 +1,16 @@
+{
+  "tagName": "div",
+  "$elements": [{ "$ref": "../components/fx-nav.json" }],
+  "style": { "display": "flex", "flexDirection": "column" },
+  "children": [
+    { "tagName": "fx-nav" },
+    { "tagName": "main", "style": { "flex": "1" }, "children": [{ "tagName": "slot" }] },
+    {
+      "tagName": "footer",
+      "children": [
+        { "tagName": "span", "textContent": "One" },
+        { "tagName": "span", "textContent": "Two" }
+      ]
+    }
+  ]
+}

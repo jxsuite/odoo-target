@@ -1,0 +1,17 @@
+{
+  "title": "About",
+  "children": [
+    {
+      "tagName": "section",
+      "style": { "padding": "20px" },
+      "children": [
+        { "tagName": "h2", "textContent": "About" },
+        { "tagName": "code", "textContent": "<div class=\"x\"> & </div>" },
+        { "tagName": "span", "textContent": "*" },
+        { "tagName": "span", "textContent": "*" },
+        { "tagName": "span", "textContent": "*" },
+        { "tagName": "img", "attributes": { "src": "/images/dot.png", "alt": "A dot" } }
+      ]
+    }
+  ]
+}

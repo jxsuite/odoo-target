@@ -1,0 +1,16 @@
+{
+  "title": "Live",
+  "$elements": [
+    { "$ref": "../components/fx-panel.json" },
+    { "$ref": "../components/fx-heading.json" }
+  ],
+  "children": [
+    {
+      "tagName": "fx-panel",
+      "$props": { "note": "<b>Bold</b>" },
+      "children": [{ "tagName": "em", "textContent": "Slotted & kept" }]
+    },
+    { "tagName": "fx-heading" },
+    { "tagName": "p", "textContent": "Plain text" }
+  ]
+}

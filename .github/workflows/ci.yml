@@ -1,0 +1,88 @@
+# `ci` is the one check the ruleset on `main` requires. It passes only when every job here did, and
+# Dependabot's auto-merge and the release pull request both wait on it.
+#
+# The release pull request is opened with GITHUB_TOKEN, whose events start no workflow, so
+# release-please.yml starts this one on its branch by hand (`workflow_dispatch`).
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pull requests are squashed, so the title becomes the commit release-please reads. One it
+      # cannot read, or one with an angle-bracket tag, drops out of the release without a word.
+      - name: The pull request's title is a conventional commit
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9/_-]+\))?!?: [^A-Z ].*$'
+          if ! [[ "$TITLE" =~ $pattern ]] || [[ "$TITLE" =~ \<[A-Za-z/!] ]]; then
+            echo "::error::Write the title as \"type: what changes\", lowercase and without <tags>, such as \"fix: keep the header's font\". Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # Also builds dist/, through the package's `prepare` script.
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test:coverage
+      # The oldest Node the package says it runs on.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: The packed package works where it is installed
+        run: scripts/check-package.sh
+
+  odoo:
+    name: Odoo ${{ matrix.series }}
+    strategy:
+      fail-fast: false
+      matrix:
+        series: ["20.0", "19.0", "18.0"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run e2e ${{ matrix.series }}
+
+  ci:
+    if: always()
+    needs: [check, odoo]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

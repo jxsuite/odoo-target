@@ -1,0 +1,8 @@
+{
+  "tagName": "fx-card",
+  "state": { "price": "" },
+  "children": [
+    { "tagName": "h2", "style": { "position": "relative" }, "textContent": "A card" },
+    { "tagName": "strong", "style": { "color": "red" }, "textContent": "${state.price}" }
+  ]
+}
