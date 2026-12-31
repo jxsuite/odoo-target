@@ -14,7 +14,7 @@ import {
   snippetName,
   usesPageState,
 } from "./content.ts";
-import type { ContentContext } from "./content.ts";
+import type { ContentContext, JsonValue } from "./content.ts";
 import { classesOf, el, isBlank, isEl, parsePage, textOf, walk, withClasses } from "./html.ts";
 import type { El, Node } from "./html.ts";
 import { buildIslands } from "./islands.ts";
@@ -37,7 +37,7 @@ import {
   xmlFile,
   xpath,
 } from "./records.ts";
-import { BLOCK, CHROME, FRAME, MAIN, SHELL, StyleBook } from "./styles.ts";
+import { BLOCK, CHROME, FRAME, MAIN, SHELL, StyleBook, WRAP } from "./styles.ts";
 import type { Sheet } from "./styles.ts";
 import { colorPalette } from "./tokens.ts";
 import { allXml, tidy } from "./xml.ts";
@@ -65,6 +65,25 @@ export interface ExportInput {
   release?: number;
 }
 
+/**
+ * A live component's props with the page's own address taken out, which `jxPath` names for the
+ * component to fill in from the page it is on. The value says whether it ends in a slash.
+ */
+function pathProps(json: string, url: string): string {
+  const own: [string, JsonValue][] = [];
+  const paths: [string, boolean][] = [];
+  for (const [name, value] of Object.entries(JSON.parse(json) as Record<string, JsonValue>)) {
+    if (value === url || value === `${url}/`) {
+      paths.push([name, value.endsWith("/")]);
+    } else {
+      own.push([name, value]);
+    }
+  }
+  return paths.length === 0
+    ? json
+    : JSON.stringify({ ...Object.fromEntries(own), jxPath: Object.fromEntries(paths) });
+}
+
 /** Route patterns: `*` is one segment, `**` any number. */
 export function matchesRoute(url: string, pattern: string): boolean {
   const source = pattern
@@ -81,6 +100,8 @@ interface PageParts {
   description: string;
   split: Split;
   bodyAttrs: Record<string, string>;
+  /** Set only on a site with pages in several languages, or written right to left. */
+  language: { lang?: string; dir?: string };
   context: ContentContext;
   head: El[];
   scripts: El[];
@@ -176,7 +197,25 @@ export function exportOdooModules(input: ExportInput): ExportResult {
     return el("script", { ...node.attrs, src: `/${module}/${path}` }, []);
   };
 
-  const pages: PageParts[] = parsed.map(({ body, head, url }) => {
+  const languages = Map.groupBy(parsed, ({ html }) => html.attrs.lang ?? "");
+  const [mainLanguage = ""] = [...languages.keys()].toSorted(
+    (a, b) => languages.get(b)!.length - languages.get(a)!.length,
+  );
+  const languageOf = ({ attrs }: El): PageParts["language"] => ({
+    ...(languages.size > 1 && attrs.lang ? { lang: attrs.lang } : {}),
+    ...(attrs.dir && attrs.dir !== "ltr" ? { dir: attrs.dir } : {}),
+  });
+  for (const language of languages.keys()) {
+    const code = language.split("-")[0]!;
+    const under = built.filter(({ url }) => url === `/${code}` || url.startsWith(`/${code}/`));
+    if (code !== "" && under.length > 0) {
+      warn(
+        `/${code}: Odoo reads this as a language, so while a website has that language its ${under.length} pages here cannot be opened`,
+      );
+    }
+  }
+
+  const pages: PageParts[] = parsed.map(({ body, head, html, url }) => {
     const taken: El[] = [];
     body.children = extract(body.children, taken);
     const parts = [...head.children.filter((node) => isEl(node)), ...taken];
@@ -185,7 +224,15 @@ export function exportOdooModules(input: ExportInput): ExportResult {
     const scripts: El[] = [];
     for (const node of parts) {
       const inHead = head.children.includes(node);
-      if (node.tag === "style") {
+      if (node.tag === "meta" && node.attrs["http-equiv"]?.toLowerCase() === "refresh") {
+        const [wait = "0", target = ""] = (node.attrs.content ?? "").split(/;\s*url\s*=\s*/iu);
+        kept.push(
+          el("meta", {
+            content: `${wait};url=${assets.link(target, url)}`,
+            "http-equiv": "refresh",
+          }),
+        );
+      } else if (node.tag === "style") {
         sheets.push({ base: url, css: textOf(node.children) });
       } else if (node.tag === "link" && /\bstylesheet\b/iu.test(node.attrs.rel ?? "")) {
         const href = node.attrs.href ?? "";
@@ -232,6 +279,7 @@ export function exportOdooModules(input: ExportInput): ExportResult {
     return {
       bodyAttrs: body.attrs,
       context,
+      language: languageOf(html),
       description: description?.attrs.content?.trim() ?? "",
       head: kept,
       scripts,
@@ -264,26 +312,42 @@ export function exportOdooModules(input: ExportInput): ExportResult {
   for (const page of pages) {
     const chain = page.split.levels.map(({ element }) => element.tag).join(">");
     const name = page.split.layout ?? (chain === "" ? "bare" : "page");
-    const key = `${name}|${chain}`;
+    /* A header is written in one language, so each language has a layout of its own. */
+    const { lang = mainLanguage } = page.language;
+    const suffix = lang === mainLanguage ? "" : `_${snake(lang)}`;
+    const key = `${name}|${chain}${suffix}`;
     const group = groups.get(key) ?? {
-      name: ids.of(`layout:${key}`, `layout_${snake(name)}`),
+      name: ids.of(`layout:${key}`, `layout_${snake(name)}${suffix}`),
       pages: [],
     };
     group.pages.push(page);
     groups.set(key, group);
   }
 
-  const quietChrome = (nodes: Node[], context: ContentContext): Node[] => {
+  const quietChrome = (nodes: Node[], context: ContentContext, url: string): Node[] => {
     const out = tidy(convertNodes(nodes, context));
     /* Which link is the current page differs by page, and one header serves them all. */
-    walk(out, (node) => delete node.attrs["aria-current"]);
+    walk(out, (node) => {
+      delete node.attrs["aria-current"];
+      if (node.tag === "owl-component") {
+        node.attrs.props = pathProps(node.attrs.props ?? "{}", url);
+      }
+    });
     return out;
+  };
+  /** What tells one header from another: not what its live components happened to show. */
+  const zoneKey = ({ id, nodes }: Zone): string => {
+    const bare = (node: Node): Node =>
+      isEl(node)
+        ? { ...node, children: node.tag === "owl-component" ? [] : node.children.map(bare) }
+        : node;
+    return id + allXml(nodes.map(bare));
   };
   const zonesOf = (page: PageParts, name: string): Zone[] => {
     const count = { after: 0, before: 0 };
     return page.split.levels.flatMap((level: Level, index) =>
       (["before", "after"] as const).flatMap((position): Zone[] => {
-        const nodes = quietChrome(level[position], page.context);
+        const nodes = quietChrome(level[position], page.context, page.url);
         if (nodes.every((node) => isBlank(node))) {
           return [];
         }
@@ -303,7 +367,7 @@ export function exportOdooModules(input: ExportInput): ExportResult {
     const variants = new Map<string, { zones: Zone[]; urls: string[]; page: PageParts }>();
     for (const page of members) {
       const zones = zonesOf(page, name);
-      const key = zones.map(({ id, nodes }) => id + allXml(nodes)).join("\n");
+      const key = zones.map(zoneKey).join("\n");
       const variant = variants.get(key) ?? { page, urls: [], zones };
       variant.urls.push(page.url);
       variants.set(key, variant);
@@ -343,14 +407,14 @@ export function exportOdooModules(input: ExportInput): ExportResult {
           .map(({ id }) => t({ "t-call": `${module}.${id}` }));
       const inside = [...calls("before"), ...nest(index + 1), ...calls("after")];
       /* The slot's own parent is the page's `#wrap`, so that its styles land on what is edited. */
-      if (index === levels.length - 1) {
+      if (index === levels.length - 1 && !holdsMore(level)) {
         return inside;
       }
       const [shellOf] = wrapperOf(level.element, page.context);
       return [{ ...shellOf!, attrs: withClasses(shellOf!.attrs, FRAME), children: inside }];
     };
     const body = convertNodes([el("div", page.bodyAttrs)], page.context)[0] as El;
-    const shell = el("div", withClasses(body.attrs, SHELL), nest(0));
+    const shell = el("div", { ...withClasses(body.attrs, SHELL), ...page.language }, nest(0));
     add("layout", name, (series) =>
       template(name, `${odoo.name}: ${name.replace("layout_", "")} layout`, [
         call(
@@ -444,7 +508,12 @@ export function exportOdooModules(input: ExportInput): ExportResult {
     const home = page.url === "/";
     const id = ids.of(`page:${page.url}`, `page_${home ? "home" : snake(page.url)}`);
     const holder = page.split.levels.at(-1)?.element;
-    const [wrapper] = holder ? wrapperOf(holder, page.context) : [el("div")];
+    const last = page.split.levels.at(-1);
+    /* An element that also holds the header is the layout's, and leaves the page nothing to show. */
+    const [wrapper] =
+      holder && !holdsMore(last!)
+        ? wrapperOf(holder, page.context)
+        : [el("div", holder ? { class: WRAP } : {})];
     const children = tidy(convertNodes(page.split.content, page.context)).filter(
       (node) => !isBlank(node),
     );
@@ -683,6 +752,11 @@ export function exportOdooModules(input: ExportInput): ExportResult {
   });
 
   return { classes: styles.classes(), ledger, modules, warnings: [...warnings] };
+}
+
+/** Whether the layout puts anything beside the page in this element. */
+function holdsMore({ after, before }: Level): boolean {
+  return [...before, ...after].some((node) => !isBlank(node));
 }
 
 /** An element of the layout by itself, as Odoo's page can hold it: with no second `<main>`. */

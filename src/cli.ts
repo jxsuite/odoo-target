@@ -83,7 +83,13 @@ export function run(argv: string[]): number {
       writeFileSync(join(target, path), content);
     }
     const zip = join(out, series, `${module}.zip`);
-    writeFileSync(zip, zipModule(module, files));
+    const bytes = zipModule(module, files);
+    writeFileSync(zip, bytes);
+    if (bytes.length > UPLOAD_LIMIT) {
+      console.warn(
+        `warning: ${zip} is larger than the 128 MB Odoo accepts as an upload. Raise its web.max_file_upload_size setting, or put the folder in its addons path`,
+      );
+    }
     console.log(`${module} ${version}\n  ${target}\n  ${zip}`);
   }
   if (releasing) {
@@ -94,6 +100,9 @@ export function run(argv: string[]): number {
   }
   return 0;
 }
+
+/** What Odoo takes in one upload unless it is told otherwise. */
+const UPLOAD_LIMIT = 128 * 1024 * 1024;
 
 export function main(argv: string[]): void {
   try {

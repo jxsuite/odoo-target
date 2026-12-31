@@ -52,6 +52,11 @@ export function toXml(node: Node): string {
   return write(node, (text) => escapeText(escapeText(text)), escapeText);
 }
 
+/** The same for an OWL template, which is XML and treats text as text. */
+export function toOwlXml(node: Node): string {
+  return write(node, escapeText, escapeText);
+}
+
 /** The same as HTML, for markup a script puts in the page. */
 export function toHtml(node: Node): string {
   return write(node, escapeText, (text) => text);

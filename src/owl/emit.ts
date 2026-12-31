@@ -28,7 +28,7 @@ import { el, isBlank, parseHtml } from "../html.ts";
 import type { El, Node } from "../html.ts";
 import { pascal } from "../names.ts";
 import { styledNodes } from "../project.ts";
-import { toXml } from "../xml.ts";
+import { toOwlXml } from "../xml.ts";
 import { hostRef, slotDirective } from "./runtime.ts";
 import type { Owl } from "./runtime.ts";
 
@@ -609,7 +609,7 @@ class Emitter {
       doc.textContent !== undefined && !Array.isArray(doc.children)
         ? this.#text(doc.textContent, null)
         : this.#children(doc.children, null);
-    const template = toXml(el(this.#tag, root, content));
+    const template = toOwlXml(el(this.#tag, root, content));
     const name = pascal(this.#tag);
     const uses = [...this.uses].toSorted();
     const methods = [`define(raw, state) {\n${indent(body, "    ")}\n}`, ...this.#methods];

@@ -78,7 +78,9 @@ class Elements {
     }
     const code = this.#input.project.text(path);
     if (code === null) {
-      throw new Error(`${path} is not in the build: run "jx build" again`);
+      throw new Error(
+        `${path} is not in the build: it was made by an older version. Update @jxsuite/compiler and build again`,
+      );
     }
     this.files.set(target, code);
     const rewritten = code

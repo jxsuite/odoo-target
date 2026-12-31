@@ -77,6 +77,8 @@ function wrap(wrappers: string[], text: string): string {
 
 /** An element of the site's layout around the page, which may hold blocks that are not Jx's. */
 export const FRAME = "jx_frame";
+/** The page inside a layout element that also holds the header: its children are that element's. */
+export const WRAP = "jx_wrap";
 /** Odoo's layout already has the page's one `<main>`, so the site's is a `div` of this class. */
 export const MAIN = "jx_main";
 
@@ -84,27 +86,77 @@ function mainSelector(selector: string): string {
   return selector.replace(/(?<![\w.#:-])main(?![\w-])/gu, `.${MAIN}`);
 }
 
+const OURS = `:is(.${SHELL}, .${CHROME})`;
+const OURS_LIGHT = `:where(.${SHELL}, .${CHROME})`;
+/** What can follow a tag in one compound selector: attributes, classes, ids and pseudo-classes. */
+const QUALIFIERS = String.raw`(?:\[[^\]]*\]|::?[\w-]+(?:\([^()]*\))?|[.#][\w-]+)`;
+const ROOT = new RegExp(`^(?::root|html)(?![\\w-])(${QUALIFIERS}*)\\s*>?\\s*(.*)$`, "su");
+const BODY = /^body(?![\w-])/u;
+const LANGUAGE = /\[(?:lang|dir)\b[^\]]*\]|:(?:lang|dir)\([^()]*\)/gu;
+const LANGUAGE_FIRST = new RegExp(`^(?:\\*)?((?:${LANGUAGE.source})+)(?=\\s)`, "u");
+
+/**
+ * The page's language and direction are on the site's own outermost element, since the `<html>` of
+ * an Odoo page says what language Odoo is in. Rules that ask for them are pointed there.
+ */
+function languageSelector(selector: string): string {
+  const [, qualifiers = "", rest = ""] = ROOT.exec(selector) ?? [];
+  const language = qualifiers.match(LANGUAGE)?.join("");
+  if (language !== undefined) {
+    const others = qualifiers.replace(LANGUAGE, "");
+    const inside = rest.replace(BODY, "");
+    const gap = inside === "" || inside !== rest ? "" : " ";
+    return `${others === "" ? "" : `html${others} `}${OURS}${language}${gap}${inside}`;
+  }
+  return selector.replace(LANGUAGE_FIRST, `${OURS}$1`);
+}
+
 /**
  * Hold a site-wide selector to the parts of an Odoo page that are the site's. In a Jx build `h1`
  * means every heading there is; in Odoo it would also mean the shop, the portal and the editor.
  */
 export function scopeSelector(selector: string): string {
-  const text = mainSelector(selector.trim());
-  if (text === ":root" || text === "html" || /^(?::root|html)[:.[][^\s>+~]*$/u.test(text)) {
+  const text = languageSelector(mainSelector(selector.trim()));
+  if (text.includes(OURS)) {
     return text;
   }
-  const inside = `:is(.${SHELL}, .${CHROME})`;
-  const body = /^(?:(?:html|:root)\s*>?\s*)?body(?![\w-])/u;
-  if (body.test(text)) {
-    return text.replace(body, inside);
+  const root = ROOT.exec(text);
+  if (root !== null) {
+    const [, qualifiers = "", rest = ""] = root;
+    if (rest === "") {
+      return text;
+    }
+    const start = qualifiers === "" ? "" : `html${qualifiers} `;
+    return start + (BODY.test(rest) ? rest.replace(BODY, OURS) : `${OURS} ${rest}`);
   }
-  const root = /^(?::root|html)(?=[\s>])/u;
-  if (root.test(text)) {
-    return text.replace(root, inside);
+  if (BODY.test(text)) {
+    return text.replace(BODY, OURS);
   }
   /* `:where` adds no weight, so a rule for `h1` still outranks Bootstrap's by order alone and
-	   still loses to any class the website builder puts on the element. */
-  return `:where(.${SHELL}, .${CHROME}) ${text}`;
+     still loses to any class the website builder puts on the element. */
+  return `${OURS_LIGHT} ${text}`;
+}
+
+const INHERITED =
+  /^(?:font(?!-size)|line-height|letter-spacing|word-spacing|color|text-align|text-transform|text-wrap|hyphens|quotes|direction|background)/u;
+
+/**
+ * What a rule for `<html>` passes down. Odoo's own elements stand between that and the site's and
+ * set fonts of their own, so the site's outermost element is given it again. The size is not
+ * repeated: a percentage would count twice, and `1rem` there already is the root's size.
+ */
+function passedDown(rule: Rule): string | null {
+  const selectors = rule.selectors.filter((part) => ROOT.exec(part.trim())?.[2] === "");
+  const passed = rule.nodes.filter((node) => node.type === "decl" && INHERITED.test(node.prop));
+  if (selectors.length === 0 || passed.length === 0) {
+    return null;
+  }
+  const shorthand = passed.some((node) => node.type === "decl" && node.prop === "font");
+  const body = [
+    ...passed.map((node) => node.toString()),
+    ...(shorthand ? ["font-size: 1rem"] : []),
+  ];
+  return `${selectors.map((part) => `${part} ${OURS_LIGHT}`).join(", ")} { ${body.join("; ")} }`;
 }
 
 export interface StyleInput {
@@ -215,6 +267,7 @@ export class StyleBook {
       this.#site.add(wrap(wrappers, text));
       return;
     }
+    rule.selectors = rule.selectors.map((part) => languageSelector(part));
     const pageClass = [...rule.selector.matchAll(PAGE_CLASS)][0]?.[1];
     if (pageClass !== undefined) {
       const selector = this.#components_(rule.selector.replaceAll(PAGE_CLASS, "&&"));
@@ -242,6 +295,10 @@ export class StyleBook {
     }
     const selector = rule.selectors.map((part) => scopeSelector(part)).join(", ");
     this.#site.add(wrap(wrappers, withPosition(rule.clone({ selector }))));
+    const passed = passedDown(rule);
+    if (passed !== null) {
+      this.#site.add(wrap(wrappers, passed));
+    }
   }
 
   classes(): ReadonlyMap<string, string[]> {
@@ -303,13 +360,15 @@ function reset(tags: string, properties: string[]): string {
 }
 
 export const RESET: string[] = [
-  `.${SHELL}, .${CHROME} { font: initial; line-height: normal; letter-spacing: normal; color: CanvasText; text-align: start }`,
+  `${OURS_LIGHT} { font: initial; font-size: 1rem; line-height: normal; letter-spacing: normal; color: CanvasText; text-align: start }`,
   `.${SHELL} { box-sizing: border-box; min-height: 100vh }`,
-  `.${CHROME}, .jx_zone { display: contents }`,
+  `.${CHROME}, .${WRAP}, .jx_zone { display: contents }`,
   `:where(.${FRAME}, .${BLOCK}, .${BLOCK} *, .${BLOCK} *::before, .${BLOCK} *::after) { box-sizing: content-box }`,
   `:where(.${BLOCK}) :is(input, select, textarea, button, table, hr) { box-sizing: revert }`,
   reset(TEXT_TAGS, TEXT_PROPERTIES),
   reset(MEDIA_TAGS, ["vertical-align", "max-width", "border-radius"]),
+  reset("iframe", ["border"]),
+  reset("legend", ["float", "width"]),
   `section:where(.${BLOCK}), :where(.${BLOCK}) section { position: static }`,
   /* Not what the website builder itself puts in a section: its background shapes and overlays. */
   `:is(section.${BLOCK}, .${BLOCK} section) > :not(.stretched-link, [class^="o_"], [class*=" o_"]) { position: static }`,
