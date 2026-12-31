@@ -34,7 +34,7 @@ Both write `odoo/<series>/theme_acme/` and the same thing as `theme_acme.zip`.
 
 `jx-odoo release` keeps a record in `odoo.lock.json`. **Commit that file**: it holds the release number and the styles that pages edited in Odoo may still use.
 
-The package is not on npm yet, so install it from this repository: `bun add -d github:jxsuite/odoo-target`.
+The package is not on npm yet, so install it from this repository: `bun add -d --trust github:jxsuite/odoo-target`. Bun runs the package's own build step only with `--trust`, and `jx-odoo` needs it.
 
 ### As a Jx extension
 
