@@ -1,0 +1,15 @@
+{
+  "name": "Fixture",
+  "url": "https://example.com",
+  "defaults": { "layout": "./layouts/base.json", "lang": "en" },
+  "style": {
+    "--color-primary": "#1144aa",
+    "--color-background": "#ffffff",
+    "--color-text": "#112233",
+    "--color-secondary": "#aa4411",
+    "--color-surface": "#eeeeee",
+    "fontFamily": "Georgia, serif",
+    "h2": { "fontSize": "30px" }
+  },
+  "odoo": { "module": "fixture", "series": ["20.0", "19.0", "18.0"] }
+}

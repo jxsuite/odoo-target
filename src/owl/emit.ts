@@ -33,7 +33,9 @@ import { hostRef, slotDirective } from "./runtime.ts";
 import type { Owl } from "./runtime.ts";
 
 /** Raised for a feature OWL has no counterpart for here; the component is then shipped as built. */
-export class Unsupported extends Error {}
+export class UnsupportedError extends Error {
+  override name = "UnsupportedError";
+}
 
 export interface EmitContext {
   owl: Owl;
@@ -47,6 +49,8 @@ export interface EmitContext {
 }
 
 const ROOT_KEYS = new Set([
+  "$comment",
+  "$elements",
   "$id",
   "$schema",
   "attributes",
@@ -196,7 +200,7 @@ class Emitter {
     for (const [key, def] of Object.entries(this.#doc.state ?? {}) as [string, Value][]) {
       if (isExpressionDef(def)) {
         if (isNamedFormulaDef(def)) {
-          throw new Unsupported(`the formula "${key}"`);
+          throw new UnsupportedError(`the formula "${key}"`);
         }
         const source = this.#expression(def.$expression);
         if (isMutating(def.$expression.operator)) {
@@ -206,7 +210,7 @@ class Emitter {
         }
       } else if (isFunctionDef(def)) {
         if (def.$src) {
-          throw new Unsupported(`"${key}", which comes from ${def.$src}`);
+          throw new UnsupportedError(`"${key}", which comes from ${def.$src}`);
         }
         const async = hasStructuredBody(def) ? "async " : "";
         const body = hasStructuredBody(def) ? this.#statements(def.body) : (def.body ?? "");
@@ -215,7 +219,7 @@ class Emitter {
         } else {
           const params = hasStructuredBody(def) ? ["state", "event"] : handlerParamNames(def);
           if (hasStructuredBody(def) && (def.parameters?.length ?? 0) > 0) {
-            throw new Unsupported(`"${key}", a function of statements with parameters`);
+            throw new UnsupportedError(`"${key}", a function of statements with parameters`);
           }
           lines.push(
             `${at(key)} = this.method(${async}function (${params.join(", ")}) {\n${indent(String(body), "    ")}\n});`,
@@ -224,7 +228,7 @@ class Emitter {
       } else if (isString(def) && def.includes("${")) {
         getter(key, `return ${templateSource(def)};`);
       } else if (isJsonObject(def) && "$prototype" in def) {
-        throw new Unsupported(`"${key}", which is a ${String(def.$prototype)}`);
+        throw new UnsupportedError(`"${key}", which is a ${String(def.$prototype)}`);
       } else if (isJsonObject(def) && "default" in def) {
         lines.push(`${at(key)} = ${this.#literal(def.default)};`);
       } else if (!isPureTypeDef(def)) {
@@ -259,7 +263,7 @@ class Emitter {
       body = `${this.#expression(value.$expression)};`;
     } else if (isFunctionDef(value)) {
       if (value.$src) {
-        throw new Unsupported(`a handler from ${value.$src}`);
+        throw new UnsupportedError(`a handler from ${value.$src}`);
       }
       if (hasStructuredBody(value)) {
         async = "async ";
@@ -360,7 +364,7 @@ class Emitter {
       }
       const reflected = reflectedAttribute(tag, name);
       if (name.startsWith("$") || reflected === null) {
-        throw new Unsupported(`"${name}" on a <${tag}>`);
+        throw new UnsupportedError(`"${name}" on a <${tag}>`);
       }
       /* OWL sets these on the element itself, which is what a form control needs. */
       set(reflected.attribute, value, reflected.live === true);
@@ -372,7 +376,8 @@ class Emitter {
     for (const [name, value] of Object.entries(node)) {
       const handler = name.startsWith("on") ? this.#handler(name, value, row) : null;
       if (handler !== null) {
-        out[handler[0]] = handler[1];
+        const [event, run] = handler;
+        out[event] = run;
       }
     }
     return out;
@@ -390,7 +395,7 @@ class Emitter {
     if (node.$switch) {
       const { source } = this.#value(node.$switch) as { source?: string };
       if (source === undefined) {
-        throw new Unsupported("a $switch on a fixed value");
+        throw new UnsupportedError("a $switch on a fixed value");
       }
       const on = this.#read(`String(${source})`, row, "case");
       let first = true;
@@ -399,7 +404,7 @@ class Emitter {
           return [];
         }
         if (isRef(child)) {
-          throw new Unsupported(`a $switch case in a file of its own (${child.$ref})`);
+          throw new UnsupportedError(`a $switch case in a file of its own (${child.$ref})`);
         }
         const test = first ? "t-if" : "t-elif";
         first = false;
@@ -419,7 +424,7 @@ class Emitter {
       return [el("t", { "t-out": this.#read(html, row, "html") })];
     }
     if (node.innerHTML !== undefined) {
-      throw new Unsupported("innerHTML that is not text");
+      throw new UnsupportedError("innerHTML that is not text");
     }
     return this.#children(node.children, row);
   }
@@ -470,8 +475,8 @@ class Emitter {
 
   #element(node: Record<string, Value>, row: Row): Node[] {
     const tag = node.tagName ?? "div";
-    if (!isString(tag)) {
-      throw new Unsupported("an element whose tag is chosen by an expression");
+    if (!isString(tag) || !/^[a-z][\w.-]*$/iu.test(tag)) {
+      throw new UnsupportedError("an element whose tag is chosen by an expression");
     }
     if (tag === "slot") {
       return this.#slot(node, row);
@@ -490,7 +495,7 @@ class Emitter {
     const attributes = isJsonObject(node.attributes) ? node.attributes : {};
     const name = attributes.name ?? "";
     if (!isString(name) || name.includes("${")) {
-      throw new Unsupported("a slot whose name changes");
+      throw new UnsupportedError("a slot whose name changes");
     }
     const given = `this.slotted(${json(name)})`;
     return [
@@ -508,14 +513,14 @@ class Emitter {
   /** Another component inside this one. */
   #instance(tag: string, node: Record<string, Value>, row: Row): Node[] {
     if (!this.#context.components.has(tag)) {
-      throw new Unsupported(`<${tag}>, which is not one of the project's components`);
+      throw new UnsupportedError(`<${tag}>, which is not one of the project's components`);
     }
     const allowed = new Set(
       [...NODE_KEYS].filter((key) => key !== "$switch" && key !== "innerHTML"),
     );
     const odd = Object.keys(node).find((key) => !allowed.has(key));
     if (odd !== undefined) {
-      throw new Unsupported(`"${odd}" on a <${tag}>`);
+      throw new UnsupportedError(`"${odd}" on a <${tag}>`);
     }
     this.uses.add(tag);
     const source = (value: Value): string => {
@@ -578,7 +583,7 @@ class Emitter {
     const doc = this.#doc as unknown as Record<string, Value>;
     const odd = Object.keys(doc).find((key) => !ROOT_KEYS.has(key) && !/^on[a-z]/u.test(key));
     if (odd !== undefined) {
-      throw new Unsupported(`"${odd}" on the component itself`);
+      throw new UnsupportedError(`"${odd}" on the component itself`);
     }
     const { body, derived } = this.#define();
     const own = Object.entries(isJsonObject(doc.attributes) ? doc.attributes : {})
@@ -602,7 +607,8 @@ class Emitter {
     for (const [name, value] of Object.entries(doc)) {
       const handler = /^on[a-z]/u.test(name) ? this.#handler(name, value, null) : null;
       if (handler !== null) {
-        root[handler[0]] = handler[1];
+        const [event, run] = handler;
+        root[event] = run;
       }
     }
     const content =

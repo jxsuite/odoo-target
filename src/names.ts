@@ -2,10 +2,10 @@
 
 /** FNV-1a over UTF-16 units: short, stable, and nothing here needs it to resist an attacker. */
 export function hash(text: string): string {
-  let value = 0x811c9dc5;
+  let value = 0x81_1c_9d_c5;
   for (let at = 0; at < text.length; at += 1) {
-    value ^= text.charCodeAt(at);
-    value = Math.imul(value, 0x01000193) >>> 0;
+    value ^= text.charCodeAt(at); // oxlint-disable-line unicorn/prefer-code-point -- over UTF-16 units
+    value = Math.imul(value, 0x01_00_01_93) >>> 0;
   }
   return value.toString(36).padStart(7, "0");
 }
@@ -23,10 +23,10 @@ export function snake(text: string): string {
   return (
     text
       .normalize("NFKD")
-      .replace(/[\u0300-\u036F]/gu, "")
+      .replaceAll(/[\u0300-\u036F]/gu, "")
       .toLowerCase()
-      .replace(/[^a-z0-9]+/gu, "_")
-      .replace(/^_+|_+$/gu, "") || "x"
+      .replaceAll(/[^a-z0-9]+/gu, "_")
+      .replaceAll(/^_+|_+$/gu, "") || "x"
   );
 }
 

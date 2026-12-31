@@ -87,7 +87,7 @@ function pathProps(json: string, url: string): string {
 /** Route patterns: `*` is one segment, `**` any number. */
 export function matchesRoute(url: string, pattern: string): boolean {
   const source = pattern
-    .replace(/[.+?^${}()|[\]\\]/gu, String.raw`\$&`)
+    .replaceAll(/[.+?^${}()|[\]\\]/gu, String.raw`\$&`)
     .replaceAll("**", "\u0000")
     .replaceAll("*", "[^/]*")
     .replaceAll("\u0000", ".*");
@@ -127,7 +127,9 @@ export function exportOdooModules(input: ExportInput): ExportResult {
   const { odoo, projectConfig, root } = input;
   const project = new Project(root, projectConfig);
   const warnings = new Set<string>();
-  const warn = (message: string) => void warnings.add(message);
+  const warn = (message: string) => {
+    warnings.add(message);
+  };
   const { module } = odoo;
 
   const built = project
@@ -437,10 +439,10 @@ export function exportOdooModules(input: ExportInput): ExportResult {
         (node) => {
           const text = textOf(node.children).trim();
           const target = node.attrs.href ?? "";
-          if (node.tag === "a" && text !== "" && built.some(({ url }) => url === target)) {
-            if (!headerLinks.some(({ url }) => url === target)) {
-              headerLinks.push({ name: text, url: target });
-            }
+          const listed = headerLinks.some(({ url }) => url === target);
+          const ours = built.some(({ url }) => url === target);
+          if (node.tag === "a" && text !== "" && ours && !listed) {
+            headerLinks.push({ name: text, url: target });
           }
         },
       );

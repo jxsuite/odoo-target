@@ -20,7 +20,7 @@ const UNWRITABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/gu;
 
 export function escapeText(text: string): string {
   return text
-    .replace(UNWRITABLE, "")
+    .replaceAll(UNWRITABLE, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
@@ -107,9 +107,9 @@ export function tidy(nodes: Node[], preformatted = false): Node[] {
       out.push({ ...node, children: tidy(node.children, inner) } satisfies El);
     } else {
       const last = out.at(-1);
-      const text = preformatted ? node : node.replace(/[\t\n\f\r ]+/gu, " ");
+      const text = preformatted ? node : node.replaceAll(/[\t\n\f\r ]+/gu, " ");
       if (typeof last === "string") {
-        out[out.length - 1] = preformatted ? last + text : (last + text).replace(/ {2,}/gu, " ");
+        out[out.length - 1] = preformatted ? last + text : (last + text).replaceAll(/ {2,}/gu, " ");
       } else {
         out.push(text);
       }

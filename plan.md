@@ -1,5 +1,13 @@
 # `@jxsuite/odoo` — export a Jx site as an installable Odoo website theme
 
+> **This is the original plan, kept for its reasoning. The [README](README.md) describes what was built.** The main differences:
+>
+> - Odoo 20 with OWL 3 is the reference. Odoo 18 and 19 both have OWL 2.
+> - Pages are converted from the HTML that `jx build` writes instead of being composed again from the source, so there is no second renderer to keep in step.
+> - The header and footer are the site's own, in zones the builder can edit.
+> - A `module` mode exists beside the theme.
+> - No change to the `jx` repository was needed.
+
 ## Context
 
 Jx compiles JSON documents to static sites. Odoo's website builder is where a lot of non-developers actually maintain a site. Today there is no path between them: a Jx site can be built, imported from a live URL (`@jxsuite/import`), and deployed — but never handed to someone who wants to keep editing it in Odoo.

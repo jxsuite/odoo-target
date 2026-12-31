@@ -35,8 +35,9 @@
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src tests scripts",
-    "format": "oxfmt src tests scripts"
+    "lint": "oxlint .",
+    "format": "oxfmt src tests bin",
+    "format:check": "oxfmt --check src tests bin"
   },
   "dependencies": {
     "@jxsuite/erase": "^0.4.3",
@@ -48,9 +49,14 @@
     "postcss": "^8.5.28"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@jxsuite/compiler": "^12.2.0",
+    "@odoo/owl": "2",
     "@types/bun": "^1.4.2",
+    "@types/node": "^26.6.12",
     "ajv": "^8.20.0",
     "json-schema-to-ts": "^3.1.1",
+    "owl3": "npm:@odoo/owl@3.0.0-beta.3",
     "oxfmt": "^0.71.0",
     "oxlint": "^1.86.0",
     "typescript": "^7.0.2"

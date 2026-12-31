@@ -13,7 +13,7 @@
  *
  * Names no export emits any more are what `ledger.ts` keeps alive.
  */
-import postcss from "postcss";
+import { parse } from "postcss";
 import type { AtRule, ChildNode, Rule } from "postcss";
 import { hash } from "./names.ts";
 
@@ -83,7 +83,7 @@ export const WRAP = "jx_wrap";
 export const MAIN = "jx_main";
 
 function mainSelector(selector: string): string {
-  return selector.replace(/(?<![\w.#:-])main(?![\w-])/gu, `.${MAIN}`);
+  return selector.replaceAll(/(?<![\w.#:-])main(?![\w-])/gu, `.${MAIN}`);
 }
 
 const OURS = `:is(.${SHELL}, .${CHROME})`;
@@ -103,7 +103,7 @@ function languageSelector(selector: string): string {
   const [, qualifiers = "", rest = ""] = ROOT.exec(selector) ?? [];
   const language = qualifiers.match(LANGUAGE)?.join("");
   if (language !== undefined) {
-    const others = qualifiers.replace(LANGUAGE, "");
+    const others = qualifiers.replaceAll(LANGUAGE, "");
     const inside = rest.replace(BODY, "");
     const gap = inside === "" || inside !== rest ? "" : " ";
     return `${others === "" ? "" : `html${others} `}${OURS}${language}${gap}${inside}`;
@@ -173,7 +173,7 @@ export interface Sheet {
 }
 
 export function rewriteCssUrls(css: string, rewrite: (url: string) => string): string {
-  return css.replace(
+  return css.replaceAll(
     /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]*))\s*\)/gu,
     (whole, double?: string, single?: string, bare?: string) => {
       const url = double ?? single ?? bare ?? "";
@@ -247,7 +247,7 @@ export class StyleBook {
     const own = new Map<string, string[]>();
     for (const { base, css: source } of sheets) {
       const css = rewriteCssUrls(source, (url) => this.#input.rewriteUrl(url, base));
-      for (const unit of units(postcss.parse(css).nodes)) {
+      for (const unit of units(parse(css).nodes)) {
         this.#take(unit, own);
       }
     }
@@ -349,6 +349,12 @@ const TEXT_PROPERTIES = [
 ];
 const TEXT_TAGS =
   "h1 h2 h3 h4 h5 h6 p a ul ol li dl dt dd blockquote figure figcaption pre code kbd samp small strong b em i mark sub sup hr address abbr label legend fieldset button input select textarea optgroup table caption thead tbody tfoot tr th td summary";
+const FIELD_PARTS = [
+  "color-swatch-wrapper",
+  "datetime-edit-fields-wrapper",
+  "datetime-edit-text",
+  ...["minute", "hour", "day", "month", "year"].map((unit) => `datetime-edit-${unit}-field`),
+];
 const MEDIA_TAGS = "img svg video canvas iframe audio";
 
 function reset(tags: string, properties: string[]): string {
@@ -369,6 +375,9 @@ export const RESET: string[] = [
   reset(MEDIA_TAGS, ["vertical-align", "max-width", "border-radius"]),
   reset("iframe", ["border"]),
   reset("legend", ["float", "width"]),
+  reset("textarea", ["resize"]),
+  /* The parts a browser builds into a field. One it does not know would void a list of them. */
+  ...FIELD_PARTS.map((part) => `:where(.${BLOCK}) ::-webkit-${part} { padding: revert }`),
   `section:where(.${BLOCK}), :where(.${BLOCK}) section { position: static }`,
   /* Not what the website builder itself puts in a section: its background shapes and overlays. */
   `:is(section.${BLOCK}, .${BLOCK} section) > :not(.stretched-link, [class^="o_"], [class*=" o_"]) { position: static }`,

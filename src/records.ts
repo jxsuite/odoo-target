@@ -23,8 +23,8 @@ export function record(id: string, model: string, fields: Record<string, FieldVa
     if (typeof value === "object") {
       return `        <field name="${name}" ref="${escapeAttr(value.ref)}"/>`;
     }
-    const python = typeof value === "boolean" ? (value ? "True" : "False") : String(value);
-    return `        <field name="${name}" eval="${python}"/>`;
+    const literal = typeof value === "boolean" ? (value ? "True" : "False") : String(value);
+    return `        <field name="${name}" eval="${literal}"/>`;
   });
   return [`    <record id="${id}" model="${model}">`, ...lines, "    </record>"].join("\n");
 }
@@ -69,7 +69,7 @@ export type Python = string | boolean | number | Python[] | { [key: string]: Pyt
 export function python(value: Python, indent = ""): string {
   if (typeof value === "string") {
     return `'${value
-      .replaceAll("\\", "\\\\")
+      .replaceAll("\\", String.raw`\\`)
       .replaceAll("'", String.raw`\'`)
       .replaceAll("\r", "")
       .replaceAll("\n", String.raw`\n`)}'`;

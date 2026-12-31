@@ -1,0 +1,13 @@
+{
+  "tagName": "fx-nav",
+  "children": [
+    {
+      "tagName": "nav",
+      "style": { "padding": "10px" },
+      "children": [
+        { "tagName": "a", "attributes": { "href": "/" }, "textContent": "Home" },
+        { "tagName": "a", "attributes": { "href": "/about/" }, "textContent": "About" }
+      ]
+    }
+  ]
+}

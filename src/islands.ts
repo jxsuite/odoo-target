@@ -3,7 +3,7 @@ import type { JxDocument } from "@jxsuite/schema/types";
 import type { AssetStore } from "./assets.ts";
 import type { Series } from "./config.ts";
 import { pascal } from "./names.ts";
-import { emitComponent, Unsupported } from "./owl/emit.ts";
+import { emitComponent, UnsupportedError } from "./owl/emit.ts";
 import type { EmitContext } from "./owl/emit.ts";
 import { elementSource, owlOf, runtimeSource } from "./owl/runtime.ts";
 import type { Project } from "./project.ts";
@@ -41,14 +41,14 @@ function emitTree(
   const visit = (tag: string, path: string[]): void => {
     if (path.includes(tag)) {
       /* Odoo's module loader refuses files that import each other. */
-      throw new Unsupported(`<${tag}>, which contains itself`);
+      throw new UnsupportedError(`<${tag}>, which contains itself`);
     }
     if (done.has(tag) || emitted.has(tag)) {
       return;
     }
     const doc = input.components.get(tag);
     if (doc === undefined) {
-      throw new Unsupported(`<${tag}>, whose source is not in the project`);
+      throw new UnsupportedError(`<${tag}>, whose source is not in the project`);
     }
     const { source, uses } = emitComponent(tag, doc, context);
     for (const used of uses) {
@@ -139,13 +139,13 @@ export function buildIslands(input: IslandInput): Islands {
   for (const tag of [...live].toSorted()) {
     try {
       if (mode === "element") {
-        throw new Unsupported("");
+        throw new UnsupportedError("");
       }
       for (const [name, source] of emitTree(tag, input, context, written)) {
         written.set(name, source);
       }
     } catch (error) {
-      if (!(error instanceof Unsupported)) {
+      if (!(error instanceof UnsupportedError)) {
         throw error;
       }
       if (error.message !== "") {

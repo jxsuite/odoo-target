@@ -1,0 +1,11 @@
+{
+  "title": "Home & more",
+  "$elements": [
+    { "$ref": "../components/fx-card.json" },
+    { "$ref": "../components/fx-counter.json" }
+  ],
+  "children": [
+    { "tagName": "fx-card", "$props": { "price": "$0" } },
+    { "tagName": "fx-counter", "$props": { "label": "Clicks & <taps>" } }
+  ]
+}

@@ -165,7 +165,7 @@ export function readLayouts(
     .toSorted((a, b) => Number(b === first) - Number(a === first))
     .flatMap((path) => {
       const steps = chain(path, []);
-      return steps ? [{ name: path.replace(/^layouts\/|\.\w+$/gu, ""), steps }] : [];
+      return steps ? [{ name: path.replaceAll(/^layouts\/|\.\w+$/gu, ""), steps }] : [];
     });
 }
 

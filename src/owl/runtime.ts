@@ -51,13 +51,14 @@ import { registry } from "@web/core/registry";
 const OWN_PROPS = new Set(["jxAttrs", "jxPath", "jxSlots", "slots"]);
 const WORD_ATTRIBUTES = new Set(["contenteditable", "draggable", "spellcheck"]);
 
-/** An attribute's value as HTML writes it: \`aria-*\` spells a boolean out, the others show it. */
+/** An attribute's value as HTML writes it: \`aria-*\` spells a boolean out, the others show it.
+ * \`false\` removes one in every OWL, where OWL 2 writes \`null\` as a word. */
 export function attr(name, value) {
     if (typeof value !== "boolean") {
-        return value ?? null;
+        return value ?? false;
     }
     const word = name.startsWith("aria-") || WORD_ATTRIBUTES.has(name);
-    return word ? String(value) : value ? "" : null;
+    return word ? String(value) : value ? "" : false;
 }
 
 /** A repeater's rows, each with a key that stays with its item. */
@@ -174,10 +175,11 @@ ${version.fields}
         const given = this.props.jxAttrs ?? {};
         const all = { ...own, ...given };
         for (const [name, separator] of [["class", " "], ["style", "; "]]) {
-            all[name] = [own[name], given[name]].filter(Boolean).join(separator) || null;
+            all[name] = [own[name], given[name]].filter(Boolean).join(separator) || false;
         }
-        /* Left out rather than null, which OWL 2 writes as the word. */
-        return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== null));
+        return Object.fromEntries(
+            Object.entries(all).filter(([, value]) => value !== false && value !== null),
+        );
     }
 }
 
