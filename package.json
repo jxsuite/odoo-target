@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/odoo",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Export a Jx site as an installable Odoo website theme or module that can be updated in place",
   "license": "MIT",
   "repository": {
